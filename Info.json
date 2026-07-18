@@ -1,0 +1,23 @@
+{
+  "ModName": "Peculiarity",
+  "PackageName": "Peculiarity",
+  "Thumbnail": "thumbnail.png",
+  "Version": "2.1.0",
+  "DebugMode": true,
+  "MinRevision": 82182,
+  "Author": "JadedEric",
+  "Dependencies": [],
+  "Tags": [
+    "UE4SS",
+    "Gameplay",
+    "Utilities"
+  ],
+  "InstallRule": [
+    {
+      "Type": "Lua",
+      "Targets": [
+        "./scripts"
+      ]
+    }
+  ]
+}

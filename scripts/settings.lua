@@ -35,6 +35,9 @@ return {
             "awakening",
             "basetasks",
             "pouchslots",
+            "buildlimits",
+            "buildplacement",
+            "buildzones",
             "craftables",   -- experimental; its own block ships with enabled = false
             "itemspawner",
             -- "probe",
@@ -272,6 +275,120 @@ return {
             AdditionalInventory_003 = 12,
             AdditionalInventory_004 = 12,
         },
+    },
+
+    ----------------------------------------------------------------------
+    -- buildlimits
+    --
+    -- Global building constants on PalGameSetting. Part one of the port of
+    -- the "Less Restrictive Building" mod by caites.
+    --
+    -- Written through the gamesettings service, so every name is validated
+    -- against the live class before it is written. There is NO never-narrow
+    -- guard here: PalGameSetting cannot be read back, so the module cannot
+    -- discover a baseline the way pouchslots does, and there is no honest
+    -- export to ship either. These are wideners by intent, but nothing
+    -- verifies that. Vanilla is noted where it is known.
+    ----------------------------------------------------------------------
+    buildlimits = {
+
+        limits = {
+            -- How far a foundation may float over the ground.
+            BuildSimulationFoundationFloatingAllowance = 99999999,
+
+            -- Steepest slope you may build on. Vanilla 30.
+            BuildSimulationLeanAngleMax = 90,
+
+            -- Build ceiling. Vanilla 80000.
+            BuildingMaxZ = 99999999,
+
+            -- Objects allowed per player record.
+            PlayerRecord_BuildingObjectMaxNum = 99999999,
+        },
+
+        -- OPT-IN PROBE, off by default.
+        --
+        -- Setting this attempts an FName write into a struct field, which the
+        -- README says is impossible on this build. Read that claim closely
+        -- though: both proven crashes assigned a raw STRING. This route uses
+        -- FName(), which was never tested, and the reference mod ships it at
+        -- version 1.6, which is weak evidence that it survives.
+        --
+        -- Weak evidence is not proof. A native fault cannot be caught and
+        -- takes the game with it. The module announces the attempt at INFO
+        -- immediately before it runs, so if the game dies, the last line in
+        -- the log is the answer.
+        --
+        -- "" leaves the field alone. "Wood" is the reference mod cheap stand
+        -- in; use "WaterBuildKit" if Aquatic Construction Kit is unlocked.
+        waterBuildingItem = "",
+    },
+
+    ----------------------------------------------------------------------
+    -- buildplacement
+    --
+    -- Where a build object may go. Part two of the port.
+    --
+    -- Stamps live instances AND the class defaults behind them, so the change
+    -- applies to objects you have not placed yet. Plain UObject scalar
+    -- writes, the mechanism basecamps already proves.
+    ----------------------------------------------------------------------
+    buildplacement = {
+
+        -- Allow placement into something else, and stop refusing placement
+        -- over map objects. Together these are the "no collision" part.
+        spawnableIfOverlapped          = true,
+        notSpawnableIfOverlapMapObject = false,
+
+        -- Slope and sink tolerance. The palbox ships at 15 degrees and 0.2.
+        slopeAngle       = 89,
+        sinkRateByHeight = 1.0,
+
+        -- Only relax objects whose tolerance is already above zero. Zero
+        -- means the game does not slope-check that object at all, so writing
+        -- a number there invents behaviour rather than relaxing it, across
+        -- hundreds of classes at once. Leave this on.
+        onlyRelaxExisting = true,
+
+        -- One-shot sweep of class defaults loaded before the watcher started.
+        -- Class defaults do not change afterwards, so once is enough.
+        sweepClassDefaults = true,
+        sweepDelayMs       = 4000,
+    },
+
+    ----------------------------------------------------------------------
+    -- buildzones
+    --
+    -- Prohibited-zone clearing. Part three, and the most invasive of the
+    -- three: this is the one that lets you build where the game says no.
+    --
+    -- Lifts the LimitFlags bits on every PalLimitVolume component, and zeroes
+    -- the palbox CannotOverlapAreaBox so a palbox may sit against a
+    -- structure. basecampvisuals deliberately leaves CannotOverlapArea alone,
+    -- on the grounds that breaking placement to fix a visual is a bad trade.
+    -- This module breaks it on purpose, which is a different intent rather
+    -- than a contradiction. Run both and this one wins, as you asked.
+    --
+    -- The only unit in the mod that polls. World Partition streams volumes in
+    -- and out, and one that already existed when its cell loaded fires no
+    -- construction event we can see, so a periodic rescan is the honest
+    -- answer. Set rescanMs = 0 to scan once at world entry and never again.
+    ----------------------------------------------------------------------
+    buildzones = {
+
+        clearBuildLimit          = true,
+        clearBaseCampAreaLimit   = true,
+        clearWorldTreeLimit      = true,
+        clearWorldBuildAreaLimit = true,
+
+        -- The palbox owns a volume defining its own base area. Clearing that
+        -- one too is what lets you build right up against the palbox, so this
+        -- stays off.
+        skipVolumesOnBuildObjects = false,
+
+        relaxBaseCampPointOverlap = true,
+
+        rescanMs = 20000,
     },
 
     ----------------------------------------------------------------------

@@ -233,6 +233,16 @@ return {
         api = {
             set = set,
 
+            --- The live object itself. An escape hatch for the writes that
+            --- set() deliberately refuses: struct fields such as
+            --- WaterBuildingAllowItemId.Key are not scalars, so a validated
+            --- write cannot reach them. Anything you do with this is
+            --- unvalidated and unverifiable, so treat it as a last resort.
+            get = function()
+                if current ~= nil and isUsable(current) then return current end
+                return nil
+            end,
+
             --- Register a listener. Called immediately when the object is
             --- already available, and again whenever a new one appears.
             onReady = function(listener)

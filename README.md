@@ -223,10 +223,28 @@ Other notes:
 | `basecampvisuals` | Scales the ring meshes and in-base UI to match |
 | `awakening` | Discounts the nine Pal awakening recipes, never inflates above vanilla |
 | `basetasks` | Clears build and worker requirements from every base-camp task |
-| `pouchslots` | Widens the four inventory pouches (More Pouch Slots port), never reduces below vanilla |
+| `pouchslots` | Widens the four inventory pouches, writing both the DataTable row and the cached item data the game actually reads |
+| `buildlimits` | Raises the global building constants: float allowance, lean angle, ceiling, object cap |
+| `buildplacement` | Relaxes overlap, slope and sink limits on build objects and their class defaults |
+| `buildzones` | Clears prohibited-zone limit volumes and the palbox overlap box |
 | `craftables` | Experimental: proved Lua cannot add rows on this build; recipe part refuses, stays on PalSchema |
 | `itemspawner` | Opens the debug item search window and grants the hovered item (default Alt+F9 / Alt+F10) |
 | `probe` | Investigation only: enumerates classes and properties to a file |
+
+## Services
+
+Pulled in by whatever `requires` them, so they never appear in `core.enabled`.
+Switching a module off therefore cannot take a service down that another
+module still needs.
+
+| Unit | What it provides |
+|---|---|
+| `worldoptions` | `PalOptionSubsystem`, replayed to subscribers that register late |
+| `gamesettings` | Validated writes to the ~673 `PalGameSetting` constants, refusing names the live class does not declare |
+| `basecamps` | Live `PalBaseCampModel` instances, and event-driven notice of when to re-evaluate them |
+| `datatables` | Named DataTable assets, refusing any this build cannot write |
+| `staticitemdata` | Item id to the cached `PalStaticItemDataBase` objects the game reads item stats from |
+| `worldready` | Notice that the local player has entered a world, replayed to late subscribers |
 
 ## Compatibility
 

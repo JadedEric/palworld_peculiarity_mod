@@ -473,7 +473,7 @@ return {
                             emit(string.format("  values read via :%s x%d", method, times))
                             any = true
                         end
-                        if count > 0 and not any then
+                        if settings.readValues and count > 0 and not any then
                             emit("  no values could be read; every property stayed opaque")
                         end
                     end

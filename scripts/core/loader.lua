@@ -43,6 +43,35 @@ local order       -- sorted list of names actually set up
 local failed      -- name -> reason
 local log
 
+-- == Per-unit enable toggle ==================================================
+-- A unit's settings block may carry a reserved `enabled = false` to switch it
+-- off, so you can disable a module in its own block instead of hunting for it
+-- in core.enabled. It is engine-level, not a unit setting, so it is stripped
+-- before a unit sees its settings.
+--
+-- It only removes a name as a TOP-LEVEL entry. A unit that a live module still
+-- requires is discovered through that requirement regardless, so switching off
+-- a module never takes its shared service down: the dependency graph, not this
+-- flag, decides whether a service loads.
+
+--- True when core.enabled lists this unit but its block sets enabled = false.
+local function isSwitchedOff(userSettings, name)
+    local block = userSettings[name]
+    return type(block) == "table" and block.enabled == false
+end
+
+--- The settings slice a unit sees, minus the reserved `enabled` key so it is
+--- not reported as an unknown setting.
+local function unitSettingsFor(userSettings, name)
+    local block = userSettings[name]
+    if type(block) ~= "table" or block.enabled == nil then return block end
+    local copy = {}
+    for k, v in pairs(block) do
+        if k ~= "enabled" then copy[k] = v end
+    end
+    return copy
+end
+
 -- == Discovery ===============================================================
 
 local function isNotFound(err, path)
@@ -135,7 +164,9 @@ local function validateSettingsKeys(userSettings)
             and not failed[key]
         then
             local definition = requireUnit(key)
-            if definition then
+            if isSwitchedOff(userSettings, key) then
+                log.debug(string.format("settings.%s: switched off (enabled = false)", key))
+            elseif definition then
                 log.debug(string.format(
                     "settings.%s present but '%s' is not in core.enabled", key, key))
             else
@@ -232,7 +263,7 @@ local function setupUnit(name, userSettings)
     end
 
     local unitSettings = Settings.reconcile(
-        definition.defaults, userSettings[name], scopedLog, "." .. name)
+        definition.defaults, unitSettingsFor(userSettings, name), scopedLog, "." .. name)
 
     local ctx = Context.build(definition, resolved, unitSettings, scopedLog)
     contexts[name] = ctx
@@ -292,7 +323,11 @@ function loader.boot()
     end
 
     for _, name in ipairs(core.enabled) do
-        discover(name, nil)
+        if isSwitchedOff(userSettings, name) then
+            log.info(string.format("%s switched off (enabled = false); skipping", name))
+        else
+            discover(name, nil)
+        end
     end
 
     validateSettingsKeys(userSettings)

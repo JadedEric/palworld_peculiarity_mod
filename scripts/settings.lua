@@ -10,6 +10,12 @@
   Unknown keys and wrong types are reported in the UE4SS log rather than
   failing silently, so check the log after editing.
 
+  To switch a single module off, either remove it from core.enabled below, or
+  add `enabled = false` to its own block. The block toggle is handy when you
+  want to keep the settings around and flip the module off in place. Either way
+  the shared services a module relies on stay loaded for whatever else needs
+  them, so turning off one module never breaks another.
+
   This file holds settings only. Runtime state lives in each unit's ctx.state
   and never appears here.
 ]]
@@ -26,6 +32,11 @@ return {
             "optionlimits",
             "basecamp",
             "basecampvisuals",
+            "awakening",
+            "basetasks",
+            "pouchslots",
+            "craftables",   -- experimental; its own block ships with enabled = false
+            "itemspawner",
             -- "probe",
         },
     },
@@ -163,37 +174,188 @@ return {
     },
 
     ----------------------------------------------------------------------
+    -- awakening
+    --
+    -- Discounts the nine Pal awakening recipes by editing the live
+    -- DT_ItemRecipeDataTable_Common in memory (the fourth write mechanism).
+    -- The edit is not save data: it re-applies each launch and never touches
+    -- your save.
+    --
+    -- Vanilla, per element: 50 of the element-matched gem
+    -- (PalAwakening_Material_<X>) + 10 WorldTreeHolyWater, at 30000 work.
+    --
+    -- Every value below is a discount. A gem count above vanilla's 50 or a
+    -- work above vanilla's 30000 is refused and logged rather than applied,
+    -- so you cannot accidentally make awakening more expensive here. Same
+    -- guard as optionlimits refusing to narrow a slider.
+    ----------------------------------------------------------------------
+    awakening = {
+
+        allowIncrease = false,
+
+        gemCount      = 1,      -- element gem kept per recipe   (vanilla 50)
+        keepHolyWater = false,  -- false zeroes the holy water   (vanilla 10)
+        workAmount    = 30000,  -- lower to discount craft time  (vanilla 30000)
+    },
+
+    ----------------------------------------------------------------------
+    -- basetasks
+    --
+    -- Clears the requirements from every base-camp task in DT_BaseCampTask,
+    -- so each task completes with nothing built and no workers assigned.
+    -- The Lua port of the "NoTaskBaseRequeriments" PalSchema mod. Also a
+    -- DataTable edit (the fourth write mechanism); the change is in memory,
+    -- re-applies each launch, and never touches your save.
+    --
+    -- This only ever writes 0, the floor, so it cannot make a task harder,
+    -- only easier. It zeroes the build/worker COUNTS rather than nulling the
+    -- object ids: nulling an FName field crashes this UE4SS build.
+    ----------------------------------------------------------------------
+    basetasks = {
+        -- Flip this to switch just this module off, leaving the shared
+        -- datatables service up for awakening. Same effect as removing
+        -- "basetasks" from core.enabled above.
+        -- enabled = false,
+
+        clearWorkers      = true,   -- zero the assigned-Pal requirement
+        clearBuildObjects = true,   -- zero the "build N structures" requirement
+    },
+
+    ----------------------------------------------------------------------
+    -- pouchslots
+    --
+    -- Widens the four inventory pouches. The Lua port of the "More Pouch
+    -- Slots" PalSchema mod, and another DT_ItemDataTable_Common edit (the
+    -- fourth write mechanism): in memory, re-applied each launch, never save
+    -- data, so it needs no undoing.
+    --
+    -- Each value is the extra slot count a pouch grants, written to
+    -- FloatValue1 on that AdditionalInventory_* row. The numbers below are
+    -- the reference mod's: 6 / 6 / 12 / 12.
+    --
+    -- Unlike optionlimits and awakening, there is no committed vanilla export
+    -- to guard against, because there is no honest one to ship. The module
+    -- reads each row's value the first time it sees it and guards against
+    -- that instead: a value below vanilla is refused and logged rather than
+    -- applied, so you cannot accidentally shrink a pouch. Set
+    -- allowReduction = true only if you genuinely mean to.
+    --
+    -- Only the rows listed here are touched.
+    ----------------------------------------------------------------------
+    pouchslots = {
+
+        allowReduction = false,
+
+        -- Surfaces. staticData is the one that changes the game: the cached
+        -- PalStaticItemDataBase objects that the slot calculation actually
+        -- reads. dataTable keeps DT_ItemDataTable_Common in agreement with
+        -- them. That table is proven NOT to drive the slot count, but what we
+        -- know is that the slot calculation ignores it, not that nothing else
+        -- reads it, so the source is kept consistent with its cache.
+        writeStaticData = true,
+        writeDataTable  = true,
+
+        -- Confirmed working, so the diagnostics are off. The write is proven
+        -- on both surfaces and the result is visible in game: 42 base slots
+        -- plus 6/6/12/12 gives 78. Set verifyWrites back to true if a future
+        -- patch makes that questionable, the way basecamp.verifyAfterMs was
+        -- turned off once AreaRange was proven to hold.
+        verifyWrites = false,
+
+        -- The automatic pass at launch is reliable, so the manual key is off.
+        -- Set it to a key name (F8 is free) to force a fresh write in game.
+        reapplyKey = "",
+
+        slots = {
+            AdditionalInventory_001 = 6,
+            AdditionalInventory_002 = 6,
+            AdditionalInventory_003 = 12,
+            AdditionalInventory_004 = 12,
+        },
+    },
+
+    ----------------------------------------------------------------------
+    -- craftables  (EXPERIMENTAL)
+    --
+    -- Lua port attempt of "CraftAncientCoreAndHolyWater". RESULT: addRecipes is
+    -- PROVEN to hard-crash this build (AddRow -> convert_lua_table_to_struct ->
+    -- push_nameproperty, the same FName fault as awakening). It now REFUSES
+    -- instead of crashing, so turning it on just logs why. Adding recipes stays
+    -- on PalSchema, and so does this mod, which is gated on those recipes.
+    --
+    -- fixItems and patchBenches are left on as optional probes of two DIFFERENT
+    -- code paths (enum write; Blueprint array append). They are moot for this
+    -- mod but tell us whether those writes survive, for future ports. Each logs
+    -- "attempting ..." before it runs, so a crash is pinned to one op. Flip one
+    -- at a time if curious; leave them off to keep things quiet.
+    --
+    -- patchBenches also runs from the UE4SS console while stood at a bench:
+    --   Peculiarity.get("craftables").patchBenches()
+    ----------------------------------------------------------------------
+    craftables = {
+        enabled = false,         -- master switch (the per-module toggle)
+
+        addRecipes   = false,   -- Part 1: PROVEN FATAL; now refuses. Keep off.
+        fixItems     = false,   -- Part 2: enum-write probe (optional, moot here)
+        patchBenches = false,   -- Part 3: Blueprint-array probe (optional, moot)
+    },
+
+    ----------------------------------------------------------------------
+    -- itemspawner
+    --
+    -- Port of the standalone "PalItemSpawner" mod. Opens Palworld's own debug
+    -- item search window and grants the hovered item to your inventory.
+    --
+    -- Load into a world first, then: menu key, search, hover a row, set the
+    -- quantity in the window's spinbox, add key. Safe here because it CALLS
+    -- game functions with item names, it does not WRITE name fields.
+    --
+    -- modifier: ALT | CONTROL | SHIFT, or "" for none. Keys use UE4SS's Key
+    -- table spelling (F1..F12, etc.).
+    ----------------------------------------------------------------------
+    itemspawner = {
+        modifier = "ALT",
+        menuKey  = "F9",    -- Alt+F9 by default: open the item menu
+        addKey   = "F10",   -- Alt+F10 by default: grant the hovered item
+    },
+
+    ----------------------------------------------------------------------
     -- probe (investigation only)
     --
-    -- Hunting the base camp visuals. The functional range change works, so
-    -- the ring now actively misleads. Four surfaces to find:
-    --   * the ring itself           AreaRange / AreaRange1 components
-    --   * the Pal limit volume      PalLimitVolumeBox
-    --   * the placement preview     PalBoxSpawnerPlacementTool.BoxExtent
-    --   * the in-base UI            PalUIInsideBaseCampCanvas.palboxAreaRange
+    -- ANSWERED, and left configured so the next question starts from a
+    -- working setup. This pass found where the game reads item data from:
     --
-    -- The placement preview is not cosmetic: it gates where a new Palbox may
-    -- be put, so a vanilla-sized one can stop you spacing bases to match the
-    -- widened radius.
+    --   DA_StaticItemDataAsset        PalStaticItemDataAsset
+    --     StaticItemDataMap           MapProperty
+    --       -> PalStaticItemDataBase  x1253, plus the Armor / Consume /
+    --          Weapon subclasses, 2466 in all, each declaring the same
+    --          fields as the DataTable row including FloatValue1 and ID
     --
-    -- Stand in your base with the Palbox placed before pressing F10, or the
-    -- build objects will not exist to enumerate.
+    -- PalStaticItemDataManager resolved to a class default object only, so
+    -- the asset, not the manager, is the thing to reach. That is what
+    -- services/staticitemdata.lua indexes and pouchslots now writes.
+    --
+    -- Re-enable "probe" in core.enabled when there is a new question. Press
+    -- the SCAN key first to see which class names are real at runtime, then
+    -- the target key. Both write a file next to the game executable.
     ----------------------------------------------------------------------
     probe = {
-        key     = "F10",
-        scanKey = "F11",
+        key     = "F6",   -- enumerate the targets below
+        scanKey = "F7",   -- list matching classes that exist right now
 
-        -- Narrowed: PalBuildObjectBaseCampPoint resolves to the same
-        -- object as the Palbox blueprint, and the storage/placement classes
-        -- only exist while placing, so they need a separate pass.
+        -- Names taken from the usmap. Any that do not resolve simply report
+        -- "no instance found", which is itself the answer.
         targets = {
-            "BP_BuildObject_PalBoxV2_C",
+            "PalStaticItemDataManager",
+            "PalStaticItemDataAsset",
+            "PalStaticItemDataBase",
+            "PalItemIDManager",
         },
 
         scanIncludeSets = {
-            { "palbox" },
-            { "pal", "storage" },
-            { "pal", "buildobject" },
+            { "staticitemdata" },
+            { "pal", "itemdata" },
+            { "pal", "itemmanager" },
         },
 
         outputPath     = "peculiarity-probe.txt",
@@ -201,23 +363,14 @@ return {
         readValues     = false,
         skipProperties = {},
 
-        -- Proven safe on PalGameSetting, and these classes inherit most of
-        -- what we care about.
+        -- Proven safe on PalGameSetting, and these are plain UObjects too.
         walkChain     = true,
         maxChainDepth = 4,
 
-        -- Named components to identify, one at a time. Exhaustively
-        -- dereferencing every property crashed the game; this touches only
-        -- these six, each announced before it is read. If it crashes, the
-        -- last line of the report names the offender: remove it and re-run.
-        inspectObjects = {
-            "AreaRange",
-            "AreaRange1",
-            "PalLimitVolumeBox",
-            "BuildWorkableBounds",
-            "CannotOverlapArea",
-            "space",
-        },
+        -- Nothing to dereference yet: we do not know the field names. Fill
+        -- this in once the enumeration names something worth opening, one
+        -- entry at a time.
+        inspectObjects = {},
     },
 
 }

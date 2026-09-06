@@ -265,9 +265,14 @@ return {
         -- turned off once AreaRange was proven to hold.
         verifyWrites = false,
 
-        -- The automatic pass at launch is reliable, so the manual key is off.
-        -- Set it to a key name (F8 is free) to force a fresh write in game.
-        reapplyKey = "",
+        -- F8 forces a fresh write in game, ignoring "already at target".
+        -- The automatic pass at launch is reliable, so this is a convenience
+        -- rather than a fix: handy after a Peculiarity.reload(), or to
+        -- re-assert the values if you suspect something has overwritten them.
+        --
+        -- F8 is free only while basecamps.refreshKey stays "" (the service
+        -- itself defaults that to F8). Restore that one and the two collide.
+        reapplyKey = "F8",
 
         slots = {
             AdditionalInventory_001 = 6,
